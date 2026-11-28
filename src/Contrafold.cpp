@@ -170,6 +170,7 @@ void Usage(const Options &options)
               << "  --posteriors CUTOFF OUTFILEORDIR" << std::endl
               << "                           write posterior pairing probabilities to file or directory" << std::endl
               << "  --partition              compute the partition function or Viterbi score only" << std::endl
+              << "  --maxdistance N          forbid base pairs (i,j) with |i-j| > N (default: unconstrained)" << std::endl
               << std::endl
               << "Additional arguments for 'sample' mode:" <<std::endl
               << "  --nsamples N             number of samples (default 100)" << std::endl
@@ -244,6 +245,7 @@ void ParseArguments(int argc,
     options.SetBoolValue("viterbi_parsing", false);
     options.SetBoolValue("train_with_ligand_data", false);
     options.SetBoolValue("allow_noncomplementary", false);
+    options.SetIntValue("max_distance", -1);
 
     options.SetStringValue("parameter_filename", "");
     options.SetBoolValue("use_constraints", false);
@@ -349,7 +351,17 @@ void ParseArguments(int argc,
             {
                 options.SetBoolValue("allow_noncomplementary", true);
             }
-            
+            else if (!strcmp(argv[argno], "--maxdistance"))
+            {
+                if (argno == argc - 1) Error("Must specify N after --maxdistance.");
+                int value;
+                if (!ConvertToNumber(argv[++argno], value))
+                    Error("Unable to parse N after --maxdistance.");
+                if (value < 0)
+                    Error("Maximum pairing distance should not be negative.");
+                options.SetIntValue("max_distance", value);
+            }
+
             // prediction options
             else if (!strcmp(argv[argno], "--params"))
             {
@@ -733,7 +745,7 @@ void RunEnergyTest(const Options &options,
 {
    ParameterManager<RealT> parameter_manager;
     InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),
-        options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"));
+        options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"), options.GetIntValue("max_distance"));
     inference_engine.RegisterParameters(parameter_manager);
     ComputationEngine<RealT> computation_engine(options, descriptions, inference_engine, parameter_manager);
     ComputationWrapper<RealT> computation_wrapper(computation_engine);
@@ -810,7 +822,7 @@ void RunGradientSanityCheck(const Options &options,
     
     ParameterManager<RealT> parameter_manager;
     InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),
-      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"));
+      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"), options.GetIntValue("max_distance"));
     inference_engine.RegisterParameters(parameter_manager);
     ComputationEngine<RealT> computation_engine(options, descriptions, inference_engine, parameter_manager);
     ComputationWrapper<RealT> computation_wrapper(computation_engine);
@@ -853,7 +865,7 @@ void RunTrainingMode(const Options &options,
 {
     ParameterManager<RealT> parameter_manager;
     InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),
-      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"));
+      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"), options.GetIntValue("max_distance"));
     inference_engine.RegisterParameters(parameter_manager);
     ComputationEngine<RealT> computation_engine(options, descriptions, inference_engine, parameter_manager);
     ComputationWrapper<RealT> computation_wrapper(computation_engine);
@@ -980,7 +992,7 @@ void RunPredictionMode(const Options &options,
 {
     ParameterManager<RealT> parameter_manager;
     InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),
-      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"));
+      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"), options.GetIntValue("max_distance"));
     inference_engine.RegisterParameters(parameter_manager);
     ComputationEngine<RealT> computation_engine(options, descriptions, inference_engine, parameter_manager);
     ComputationWrapper<RealT> computation_wrapper(computation_engine);
@@ -1078,7 +1090,7 @@ void RunPredictionFoldChangeMode(const Options &options,
 {
     ParameterManager<RealT> parameter_manager;
     InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),
-      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"));
+      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"), options.GetIntValue("max_distance"));
     inference_engine.RegisterParameters(parameter_manager);
     ComputationEngine<RealT> computation_engine(options, descriptions, inference_engine, parameter_manager);
     ComputationWrapper<RealT> computation_wrapper(computation_engine);
@@ -1133,7 +1145,7 @@ void RunSampleMode(const Options &options,
 {
     ParameterManager<RealT> parameter_manager;
     InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),
-      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"));
+      options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"), options.GetIntValue("max_distance"));
     inference_engine.RegisterParameters(parameter_manager);
     ComputationEngine<RealT> computation_engine(options, descriptions, inference_engine, parameter_manager);
     ComputationWrapper<RealT> computation_wrapper(computation_engine);
@@ -1185,7 +1197,7 @@ void RunREVIMode(const Options &options,
                        const std::vector<FileDescription> &descriptions)
 {
     ParameterManager<RealT> parameter_manager;
-    InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"));
+    InferenceEngine<RealT> inference_engine(options.GetBoolValue("allow_noncomplementary"),options.GetIntValue("num_data_sources"), options.GetRealValue("kappa"), options.GetIntValue("max_distance"));
     inference_engine.RegisterParameters(parameter_manager);
     ComputationEngine<RealT> computation_engine(options, descriptions, inference_engine, parameter_manager);
     ComputationWrapper<RealT> computation_wrapper(computation_engine);

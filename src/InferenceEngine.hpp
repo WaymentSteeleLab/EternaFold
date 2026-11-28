@@ -26,6 +26,7 @@ class InferenceEngine
 
     const double kappa;
     const bool allow_noncomplementary;
+    const int max_distance;  // -1 = unconstrained; else forbid pairs (i,j) with j-i > max_distance
     unsigned char char_mapping[256];
     int is_complementary[M+1][M+1];
     bool cache_initialized;
@@ -311,7 +312,7 @@ class InferenceEngine
 public:
 
     // constructor and destructor
-    InferenceEngine(bool allow_noncomplementary, const int num_data_sources, const double kappa);
+    InferenceEngine(bool allow_noncomplementary, const int num_data_sources, const double kappa, const int max_distance = -1);
     ~InferenceEngine();
 
     // register params with the parameter manager
