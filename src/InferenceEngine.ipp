@@ -307,8 +307,9 @@ bool InferenceEngine<RealT>::IsComplementary(int i, int j) const
 //////////////////////////////////////////////////////////////////////
 
 template<class RealT>
-InferenceEngine<RealT>::InferenceEngine(bool allow_noncomplementary, const int num_data_sources, const double kappa) :
+InferenceEngine<RealT>::InferenceEngine(bool allow_noncomplementary, const int num_data_sources, const double kappa, const int max_distance) :
     allow_noncomplementary(allow_noncomplementary),
+    max_distance(max_distance),
     cache_initialized(false),
     parameter_manager(NULL),
     num_data_sources(num_data_sources),
@@ -1180,6 +1181,19 @@ void InferenceEngine<RealT>::LoadSequence(const SStruct &sstruct)
             for (int j = i+1; j <= L; j++)
             {
                 if (!IsComplementary(i,j))
+                    allow_paired[offset[i]+j] = 0;
+            }
+        }
+    }
+
+    // enforce a maximum base-pairing distance, if one was requested
+    if (max_distance >= 0)
+    {
+        for (int i = 1; i <= L; i++)
+        {
+            for (int j = i+1; j <= L; j++)
+            {
+                if (j - i > max_distance)
                     allow_paired[offset[i]+j] = 0;
             }
         }
@@ -2512,8 +2526,25 @@ template<class RealT>
 void InferenceEngine<RealT>::UseConstraints(const std::vector<int> &true_mapping)
 {
     Assert(int(true_mapping.size()) == L+1, "Supplied mapping of incorrect length!");
+
+    // a forced pair that --maxdistance would disallow can't be silently honored:
+    // allow_paired would end up 0 for exactly the pair the mapping requires,
+    // so fail loudly here instead of letting the estimator quietly drop it.
+    // (Error(), not Assert() -- this is a user input error, not an internal
+    // invariant, and Assert compiles to nothing under -DNDEBUG anyway.)
+    if (max_distance >= 0)
+    {
+        for (int i = 1; i <= L; i++)
+        {
+            if (true_mapping[i] > i && true_mapping[i] - i > max_distance)
+                Error("Constraint forces a pair (%d,%d) with distance %d, "
+                      "which exceeds --maxdistance %d.", i, true_mapping[i],
+                      true_mapping[i] - i, max_distance);
+        }
+    }
+
     cache_initialized = false;
-    
+
     // determine whether we allow each position to be unpaired
     for (int i = 1; i <= L; i++)
     {
@@ -2537,7 +2568,8 @@ void InferenceEngine<RealT>::UseConstraints(const std::vector<int> &true_mapping
                 (i > 0 &&
                  (true_mapping[i] == SStruct::UNKNOWN || true_mapping[i] == j) &&
                  (true_mapping[j] == SStruct::UNKNOWN || true_mapping[j] == i) &&
-                 (allow_noncomplementary || IsComplementary(i,j)));
+                 (allow_noncomplementary || IsComplementary(i,j)) &&
+                 (max_distance < 0 || j - i <= max_distance));
         }
     }
 }
